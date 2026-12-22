@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MesaVision · Panel del salón</title>
+<style>
+  :root {
+    --fondo: #0f1216; --panel: #171b21; --panel-2: #1e232b; --borde: #2a313b;
+    --texto: #e8ebef; --suave: #9aa4b1; --acento: #4fb3ff;
+    --verde: #3cc850; --amarillo: #ffd700; --naranja: #ff8c00; --rojo: #e62828;
+    --azul: #288cdc; --morado: #a03cc8;
+    --radio: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px;
+           border-bottom: 1px solid var(--borde); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  .vivo { display: inline-flex; align-items: center; gap: 6px; color: var(--suave); font-size: 13px; }
+  .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--verde); }
+  .punto.apagado { background: #666; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--borde); color: var(--suave); }
+  .chip.demo { color: #111; background: var(--amarillo); border-color: var(--amarillo); font-weight: 600; }
+  .espacio { flex: 1; }
+  button { font: inherit; color: var(--texto); background: var(--panel-2); border: 1px solid var(--borde);
+           border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--acento); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  main { padding: 16px 20px 32px; max-width: 1600px; margin: 0 auto; display: grid; gap: 16px; }
+  .tarjetas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  .tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 12px 14px; }
+  .tarjeta .etq { color: var(--suave); font-size: 12px; }
+  .tarjeta .val { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tarjeta .sub { color: var(--suave); font-size: 12px; }
+  .alerta-val { color: var(--rojo); }
+  .fila { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; }
+  .caja { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px; min-width: 0; }
+  .caja h2 { font-size: 14px; margin: 0 0 10px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: .6px; }
+  .video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; display: block; object-fit: contain; }
+  .aviso-video { color: var(--suave); padding: 8px 0 0; font-size: 13px; }
+  .controles { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  [hidden] { display: none !important; }  /* "hidden" debe ganarle a display: flex/grid */
+  .controles button { min-width: 44px; padding: 6px 10px; font-variant-numeric: tabular-nums; }
+  .controles .reproducir { min-width: 52px; font-size: 16px; }
+  .controles input[type=range] { flex: 1; min-width: 160px; accent-color: var(--acento); height: 24px; }
+  .controles .tiempo-video { color: var(--suave); font-variant-numeric: tabular-nums; font-size: 13px; min-width: 96px; text-align: right; }
+  .controles select { font: inherit; color: var(--texto); background: var(--panel-2); border: 1px solid var(--borde);
+                      border-radius: 8px; padding: 6px 8px; }
+  .controles .nota-salto { color: var(--suave); font-size: 12px; flex-basis: 100%; }
+  .controles .vivo-btn { color: var(--suave); }
+  .controles .vivo-btn.activo { color: #fff; background: var(--rojo); border-color: var(--rojo); font-weight: 600; }
+  .controles .vivo-btn::before { content: "● "; }
+  /* Plano: la forma y la posición real de cada mesa, tal como la ve la cámara */
+  .plano { border-radius: 8px; background: #14181d; padding: 8px; }
+  .plano svg { width: 100%; height: auto; display: block; max-height: 420px; }
+  .plano .mesa path { stroke-width: 2.5; stroke-linejoin: round; transition: fill .3s; }
+  .plano .mesa.libre path { fill: #1d232b; stroke: var(--verde); }
+  .plano .mesa text { font-family: system-ui, "Segoe UI", sans-serif; text-anchor: middle; dominant-baseline: middle;
+                      paint-order: stroke; stroke-width: 3px; stroke-linejoin: round; }
+  .plano .num { font-weight: 800; }
+  .plano .det { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mesa.parpadea path { animation: parpadeo .8s steps(2) infinite; }
+  @keyframes parpadeo { 50% { fill: #fff; } }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; color: var(--suave); font-size: 12px; }
+  .leyenda span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+                          margin-right: 5px; vertical-align: -1px; background: var(--c); }
+  .alertas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .alertas li { background: var(--panel-2); border-left: 4px solid var(--c, var(--rojo)); padding: 8px 10px; border-radius: 6px; }
+  .vacio { color: var(--suave); font-size: 13px; }
+  .tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .resumen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin-bottom: 12px; }
+  .resumen div { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--borde); padding: 4px 0; }
+  .resumen b { font-variant-numeric: tabular-nums; }
+  .barras { display: flex; align-items: flex-end; gap: 4px; height: 120px; padding-top: 6px; }
+  .barra { flex: 1; background: var(--acento); border-radius: 4px 4px 0 0; position: relative; min-height: 2px; }
+  .barra span { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--suave); }
+  .barra b { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600; }
+  .ejes { height: 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+  th { color: var(--suave); font-weight: 500; font-size: 12px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tabla { max-height: 320px; overflow: auto; }
+  dialog { background: var(--panel); color: var(--texto); border: 1px solid var(--borde); border-radius: 12px;
+           padding: 20px; width: min(440px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog h2 { margin: 0 0 14px; font-size: 17px; }
+  .ajuste { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--borde); }
+  .ajuste small { display: block; color: var(--suave); }
+  .ajuste input { width: 20px; height: 20px; flex: none; }
+  .botones { display: flex; justify-content: space-between; margin-top: 16px; gap: 8px; }
+  .nota { color: var(--suave); font-size: 12px; margin-top: 10px; }
+  @media (max-width: 1100px) {
+    .tarjetas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .fila, .tres { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) { .tarjetas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: reduce) { .mesa.parpadea path { animation: none; stroke: #fff; stroke-width: 5; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🍽️ MesaVision</h1>
+  <span class="vivo"><span class="punto" id="punto"></span><span id="vivo-texto">Conectando…</span></span>
+  <span class="chip demo" id="chip-demo" hidden>MODO DEMO</span>
+  <span class="chip" id="chip-fps">— FPS</span>
+  <span class="espacio"></span>
+  <button id="abrir-ajustes" type="button">⚙️ Ajustes</button>
+</header>
+
+<main>
+  <section class="tarjetas" aria-label="Resumen del salón">
+    <div class="tarjeta"><div class="etq">Ocupación</div><div class="val" id="t-ocupacion">—</div><div class="sub" id="t-ocupacion-sub">&nbsp;</div></div>
+    <div class="tarjeta"><div class="etq">Clientes sentados</div><div class="val" id="t-clientes">—</div><div class="sub" id="t-personas">&nbsp;</div></div>
+    <div class="tarjeta"><div class="etq">Mesas libres</div><div class="val" id="t-libres">—</div><div class="sub">listas para sentar</div></div>
+    <div class="tarjeta"><div class="etq">Por limpiar</div><div class="val" id="t-limpiar">—</div><div class="sub">quedaron vasos o platos</div></div>
+    <div class="tarjeta"><div class="etq">Espera más larga</div><div class="val" id="t-espera">—</div><div class="sub">sin primera atención</div></div>
+    <div class="tarjeta"><div class="etq">Alertas activas</div><div class="val" id="t-alertas">—</div><div class="sub">llamados, sin atención, limpieza</div></div>
+  </section>
+
+  <section class="fila">
+    <div class="caja">
+      <h2>Cámara del salón</h2>
+      <img class="video" id="video" src="/video" alt="Video en vivo del salón con las mesas coloreadas según su estado">
+      <div class="controles" id="controles" hidden>
+        <button type="button" id="c-atras" title="Retroceder 10 s (←)" aria-label="Retroceder 10 segundos">⏪ 10s</button>
+        <button type="button" class="reproducir" id="c-play" title="Pausar / reproducir (barra espaciadora)" aria-label="Pausar">⏸</button>
+        <button type="button" id="c-adelante" title="Adelantar 10 s (→)" aria-label="Adelantar 10 segundos">10s ⏩</button>
+        <input type="range" id="c-barra" min="0" max="100" step="1" value="0" aria-label="Posición del video">
+        <span class="tiempo-video" id="c-tiempo">0:00 / 0:00</span>
+        <button type="button" class="vivo-btn" id="c-vivo" title="Volver al directo" hidden>En vivo</button>
+        <select id="c-velocidad" aria-label="Velocidad">
+          <option value="0.5">0.5x</option><option value="1" selected>1x</option>
+          <option value="2">2x</option><option value="4">4x</option><option value="8">8x</option>
+        </select>
+        <span class="nota-salto" id="c-nota">Al saltar a otro momento, las mesas empiezan de cero desde ahí. Teclas: espacio, ← y →.</span>
+      </div>
+      <div class="aviso-video" id="aviso-video" hidden></div>
+    </div>
+    <div class="caja">
+      <h2>Plano de mesas</h2>
+      <div class="plano" id="plano"></div>
+      <div class="leyenda">
+        <span style="--c:var(--verde)">Libre</span>
+        <span style="--c:var(--amarillo)">Esperando</span>
+        <span style="--c:var(--rojo)">Espera larga / llamando</span>
+        <span style="--c:var(--azul)">Atendida</span>
+        <span style="--c:var(--naranja)">Sin atención</span>
+        <span style="--c:var(--morado)">Por limpiar</span>
+      </div>
+      <h2 style="margin-top:16px">Alertas</h2>
+      <ul class="alertas" id="alertas"><li class="vacio" style="--c:var(--borde)">Sin alertas.</li></ul>
+    </div>
+  </section>
+
+  <section class="tres">
+    <div class="caja">
+      <h2>Hoy</h2>
+      <div class="resumen">
+        <div>Visitas <b id="h-visitas">0</b></div>
+        <div>Clientes <b id="h-clientes">0</b></div>
+        <div>Tiempo en mesa <b id="h-duracion">—</b></div>
+        <div>Espera a la 1.ª atención <b id="h-espera">—</b></div>
+        <div>Llamados al mozo <b id="h-llamados">0</b></div>
+        <div>Mesas usadas <b id="h-mesas">0</b></div>
+      </div>
+      <h2>Visitas por hora</h2>
+      <div class="barras" id="barras"></div>
+      <div class="ejes"></div>
+    </div>
+    <div class="caja">
+      <h2>Por mesa (hoy)</h2>
+      <div class="tabla">
+        <table>
+          <thead><tr><th>Mesa</th><th class="num">Visitas</th><th class="num">Clientes</th><th class="num">Tiempo prom.</th></tr></thead>
+          <tbody id="por-mesa"><tr><td colspan="4" class="vacio">Todavía no hay visitas.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="caja">
+      <h2>Últimos eventos</h2>
+      <div class="tabla">
+        <table>
+          <thead><tr><th>Hora</th><th>Mesa</th><th>Evento</th></tr></thead>
+          <tbody id="eventos"><tr><td colspan="3" class="vacio">Sin eventos.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="caja">
+    <h2>Historial de visitas</h2>
+    <div class="tabla">
+      <table>
+        <thead><tr><th>Mesa</th><th>Llegada</th><th>Salida</th><th class="num">Clientes</th>
+          <th class="num">Tiempo en mesa</th><th class="num">Espera 1.ª atención</th><th class="num">Llamados</th></tr></thead>
+        <tbody id="visitas"><tr><td colspan="7" class="vacio">Las visitas aparecen cuando los clientes dejan la mesa.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog id="ajustes" aria-labelledby="titulo-ajustes">
+  <h2 id="titulo-ajustes">Ajustes</h2>
+  <label class="ajuste"><span>Modo demo<small>Los minutos pasan a segundos (para la exposición). Reinicia las mesas.</small></span>
+    <input type="checkbox" id="a-modo_demo"></label>
+  <label class="ajuste"><span>Ignorar personas de pie<small>Solo cuentan como clientes quienes están sentados.</small></span>
+    <input type="checkbox" id="a-filtro_de_pie"></label>
+  <label class="ajuste"><span>De pie junto a una mesa ocupada = mozo<small>Para meseros sin chaleco de color.</small></span>
+    <input type="checkbox" id="a-de_pie_es_mozo"></label>
+  <label class="ajuste"><span>Sonido de alertas<small>Pitido en la laptop.</small></span>
+    <input type="checkbox" id="a-sonido"></label>
+  <p class="nota">Los cambios se aplican al instante y duran hasta cerrar el servidor. Para dejarlos fijos, edita <code>config.yaml</code>.</p>
+  <div class="botones">
+    <button type="button" id="reiniciar">↺ Reiniciar mesas</button>
+    <button type="button" id="cerrar-ajustes">Listo</button>
+  </div>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const ICONOS = { LIBRE: "✅", ESPERANDO: "⏳", ATENDIDA: "🍽️", LLAMANDO: "✋", SIN_ATENCION: "⏰", POR_LIMPIAR: "🧽" };
+const NOMBRES_EVENTO = {
+  tiempo_primera_atencion: "Primera atención", tiempo_respuesta_llamado: "Respuesta al llamado",
+  tiempo_ocupacion: "Ocupación", tiempo_limpieza: "Limpieza", espera_larga: "Espera larga",
+};
+const ESTADOS_TEXTO = { LIBRE: "Libre", ESPERANDO: "Esperando", ATENDIDA: "Atendida",
+  LLAMANDO: "Llamando", SIN_ATENCION: "Sin atención", POR_LIMPIAR: "Por limpiar" };
+let geometria = null;
+
+function mmss(s) {
+  if (s === null || s === undefined || isNaN(s)) return "—";
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  const dos = (n) => String(n).padStart(2, "0");
+  return h ? `${h}:${dos(m)}:${dos(x)}` : `${dos(m)}:${dos(x)}`;
+}
+const hora = (iso) => iso ? iso.slice(11, 19) : "—";
+function oscuro(hex) {
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b < 150;
+}
+function esc(t) { const d = document.createElement("div"); d.textContent = t ?? ""; return d.innerHTML; }
+
+async function cargarGeometria() {
+  try { geometria = await (await fetch("/api/mesas")).json(); } catch { geometria = null; }
+}
+
+function dibujarPlano(mesas) {
+  const plano = $("plano");
+  if (!geometria || !geometria.mesas.length) return;
+  const porId = Object.fromEntries(mesas.map((m) => [m.id, m]));
+  const NS = "http://www.w3.org/2000/svg";
+
+  if (!plano.querySelector("svg")) {
+    // Encuadre: solo la zona donde están las mesas, con un margen
+    const todos = geometria.mesas.flatMap((g) => g.poligono);
+    const xs = todos.map((p) => p[0]), ys = todos.map((p) => p[1]);
+    const m = 24, x0 = Math.min(...xs) - m, y0 = Math.min(...ys) - m;
+    const w = Math.max(...xs) - Math.min(...xs) + 2 * m, h = Math.max(...ys) - Math.min(...ys) + 2 * m;
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `${x0} ${y0} ${w} ${h}`);
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Plano de mesas con su ubicación real en el salón");
+    // Tamaño de letra legible aunque las mesas del fondo se vean chicas en la cámara
+    const escala = w / 560;
+    for (const g of geometria.mesas) {
+      const gx = g.poligono.map((p) => p[0]), gy = g.poligono.map((p) => p[1]);
+      const cx = (Math.min(...gx) + Math.max(...gx)) / 2, cy = (Math.min(...gy) + Math.max(...gy)) / 2;
+      const alto = Math.max(...gy) - Math.min(...gy);
+      const tam = Math.max(15 * escala, Math.min(alto * 0.42, 34 * escala));
+      const el = document.createElementNS(NS, "g");
+      el.setAttribute("class", "mesa");
+      el.setAttribute("id", `mesa-${g.id}`);
+      el.innerHTML =
+        `<title></title><path d="M${g.poligono.map((p) => p.join(",")).join("L")}Z"></path>
+         <text class="num" x="${cx}" y="${cy - tam * 0.35}" font-size="${tam}"></text>
+         <text class="det" x="${cx}" y="${cy + tam * 0.55}" font-size="${tam * 0.55}"></text>`;
+      svg.appendChild(el);
+    }
+    plano.replaceChildren(svg);
+  }
+
+  for (const g of geometria.mesas) {
+    const m = porId[g.id], el = $(`mesa-${g.id}`);
+    if (!m || !el) continue;
+    const libre = m.estado === "LIBRE";
+    const claro = !libre && !oscuro(m.color);
+    el.classList.toggle("libre", libre);
+    el.classList.toggle("parpadea", m.estado === "LLAMANDO");
+    const path = el.querySelector("path");
+    path.style.fill = libre ? "" : m.color;
+    path.style.stroke = libre ? "" : "rgba(255,255,255,.55)";
+    const colorTexto = libre ? "var(--verde)" : (claro ? "#111" : "#fff");
+    const contorno = libre ? "#1d232b" : m.color;
+    for (const t of el.querySelectorAll("text")) { t.style.fill = colorTexto; t.style.stroke = contorno; }
+    el.querySelector(".num").textContent = (m.nombre.match(/\d+/) || [m.nombre])[0];
+    const tiempo = m.segundos_desde_llegada !== null ? m.segundos_desde_llegada : m.segundos_estado;
+    el.querySelector(".det").textContent = libre ? "" : `${mmss(tiempo)}${m.clientes ? " · " + m.clientes + "p" : ""}`;
+    el.querySelector("title").textContent = `${m.nombre}: ${m.estado_texto}, ${m.clientes} clientes`;
+  }
+}
+
+function dibujarAlertas(mesas) {
+  const lista = [];
+  for (const m of mesas) {
+    if (m.estado === "LLAMANDO") lista.push([m, "un cliente levantó la mano"]);
+    else if (m.estado === "SIN_ATENCION") lista.push([m, "mucho tiempo sin que pase el mozo"]);
+    else if (m.estado === "POR_LIMPIAR") lista.push([m, "necesita limpieza"]);
+    else if (m.estado === "ESPERANDO" && m.color === "#e62828") lista.push([m, "espera larga sin atención"]);
+  }
+  $("alertas").innerHTML = lista.length
+    ? lista.map(([m, t]) => `<li style="--c:${m.color}"><b>${ICONOS[m.estado]} ${esc(m.nombre)}</b> — ${t} · ${mmss(m.segundos_estado)}</li>`).join("")
+    : `<li class="vacio" style="--c:var(--borde)">Sin alertas.</li>`;
+}
+
+let soloVer = false;  // enlace público: sin controles (el servidor también los rechaza)
+async function actualizarEstado() {
+  let e;
+  try { e = await (await fetch("/api/estado")).json(); }
+  catch { $("punto").classList.add("apagado"); $("vivo-texto").textContent = "Sin conexión con el servidor"; return; }
+  soloVer = !!e.solo_ver;
+  $("abrir-ajustes").hidden = soloVer;
+  const enVivo = !e.terminado && e.mesas;
+  $("punto").classList.toggle("apagado", !enVivo);
+  $("vivo-texto").textContent = e.error ? "Error en el detector" : e.terminado ? "El video terminó"
+    : e.fuente === "camara"
+      ? (e.reproduccion?.en_vivo === false ? `Diferido · hace ${mmss(e.reproduccion.atras_s)}${e.reproduccion.pausado ? " · en pausa" : ""}` : "En vivo")
+      : (e.reproduccion?.pausado ? "Video grabado · en pausa" : "Video grabado");
+  if (e.error || e.terminado) {
+    $("aviso-video").hidden = false;
+    $("aviso-video").textContent = e.error ? `El detector se detuvo: ${e.error}` : "El video terminó. Reinicia el servidor para verlo otra vez.";
+  }
+  if (!e.mesas) return;
+  $("chip-demo").hidden = !e.modo_demo;
+  $("chip-fps").textContent = `${e.fps} FPS`;
+  const t = e.totales;
+  $("t-ocupacion").textContent = `${t.ocupadas}/${t.mesas}`;
+  $("t-ocupacion-sub").textContent = `${t.ocupacion_pct}% del salón`;
+  $("t-clientes").textContent = t.clientes;
+  $("t-personas").textContent = `${t.personas_detectadas} personas en cámara`;
+  $("t-libres").textContent = t.libres;
+  $("t-limpiar").textContent = t.por_limpiar;
+  $("t-espera").textContent = mmss(t.espera_max_s);
+  $("t-alertas").textContent = t.alertas;
+  $("t-alertas").classList.toggle("alerta-val", t.alertas > 0);
+  dibujarPlano(e.mesas);
+  dibujarAlertas(e.mesas);
+  if (e.reproduccion) mostrarReproduccion(e.reproduccion);
+}
+
+async function actualizarHistorial() {
+  let h;
+  try { h = await (await fetch("/api/historial?limite=40")).json(); } catch { return; }
+  const r = h.resumen, tot = r.totales;
+  $("h-visitas").textContent = tot.visitas;
+  $("h-clientes").textContent = tot.clientes;
+  $("h-duracion").textContent = mmss(tot.duracion_prom_s);
+  $("h-espera").textContent = mmss(tot.espera_prom_s);
+  $("h-llamados").textContent = tot.llamados;
+  $("h-mesas").textContent = r.por_mesa.length;
+
+  const max = Math.max(1, ...r.por_hora.map((x) => x.visitas));
+  $("barras").innerHTML = r.por_hora.length
+    ? r.por_hora.map((x) => `<div class="barra" style="height:${100 * x.visitas / max}%" title="${x.hora}:00 · ${x.visitas} visitas, ${x.clientes} clientes"><b>${x.visitas}</b><span>${x.hora}h</span></div>`).join("")
+    : `<div class="vacio">Sin visitas todavía.</div>`;
+
+  $("por-mesa").innerHTML = r.por_mesa.length
+    ? r.por_mesa.map((m) => `<tr><td>${esc(m.nombre_mesa)}</td><td class="num">${m.visitas}</td><td class="num">${m.clientes}</td><td class="num">${mmss(m.duracion_prom_s)}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="vacio">Todavía no hay visitas.</td></tr>`;
+
+  const nombre = (id) => geometria?.mesas.find((g) => g.id === id)?.nombre ?? `Mesa ${id}`;
+  $("eventos").innerHTML = h.eventos.length
+    ? h.eventos.map((ev) => {
+        let texto = ev.detalle || "";
+        if (ev.evento === "cambio_estado") texto = texto.split("->").map((s) => ESTADOS_TEXTO[s] || s).join(" → ");
+        else if (ev.evento === "metrica") texto = `${NOMBRES_EVENTO[texto] || texto}: ${mmss(ev.valor_s)}`;
+        else if (ev.evento === "alerta") texto = `⚠️ ${NOMBRES_EVENTO[texto] || texto}`;
+        else if (ev.evento === "visita") texto = `Visita terminada · ${texto} · ${mmss(ev.valor_s)}`;
+        return `<tr><td>${hora(ev.fecha_hora)}</td><td>${esc(nombre(ev.mesa))}</td><td>${esc(texto)}</td></tr>`;
+      }).join("")
+    : `<tr><td colspan="3" class="vacio">Sin eventos.</td></tr>`;
+
+  $("visitas").innerHTML = h.visitas.length
+    ? h.visitas.map((v) => `<tr><td>${esc(v.nombre_mesa)}</td><td>${hora(v.inicio)}</td><td>${hora(v.fin)}</td>
+        <td class="num">${v.clientes}</td><td class="num">${mmss(v.duracion_s)}</td>
+        <td class="num">${mmss(v.primera_atencion_s)}</td><td class="num">${v.llamados}</td></tr>`).join("")
+    : `<tr><td colspan="7" class="vacio">Las visitas aparecen cuando los clientes dejan la mesa.</td></tr>`;
+}
+
+// --- Reproducción (solo con videos grabados) ---
+let arrastrando = false;
+let modoVivo = false;
+function mostrarReproduccion(r) {
+  $("controles").hidden = soloVer || !r.controlable;
+  if ($("controles").hidden) return;
+  modoVivo = r.modo === "vivo";
+  const barra = $("c-barra");
+  barra.max = Math.floor(r.duracion_s);
+  if (!arrastrando) barra.value = Math.floor(r.posicion_s);
+  $("c-vivo").hidden = !modoVivo;
+  $("c-vivo").classList.toggle("activo", modoVivo && r.en_vivo);
+  if (modoVivo) {
+    const atras = arrastrando ? +barra.max - +barra.value : r.atras_s;
+    $("c-tiempo").textContent = (r.en_vivo && !arrastrando) ? `En vivo · ${mmss(r.duracion_s)} guardados` : `-${mmss(atras)}`;
+    $("c-nota").textContent = "Puedes retroceder hasta lo que se guardó del directo; el análisis sigue en vivo mientras tanto. Teclas: espacio, ← y →.";
+  } else {
+    $("c-tiempo").textContent = `${mmss(arrastrando ? +barra.value : r.posicion_s)} / ${mmss(r.duracion_s)}`;
+  }
+  $("c-play").textContent = r.pausado ? "▶" : "⏸";
+  $("c-play").setAttribute("aria-label", r.pausado ? "Reproducir" : "Pausar");
+  if (document.activeElement !== $("c-velocidad")) $("c-velocidad").value = String(r.velocidad);
+}
+async function reproduccion(cuerpo) {
+  try {
+    const r = await fetch("/api/reproduccion", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                 body: JSON.stringify(cuerpo) });
+    if (r.ok) mostrarReproduccion(await r.json());
+  } catch { /* el próximo sondeo actualiza el estado */ }
+}
+$("c-vivo").addEventListener("click", () => reproduccion({ accion: "en_vivo" }));
+$("c-play").addEventListener("click", () =>
+  reproduccion({ accion: $("c-play").textContent === "▶" ? "reanudar" : "pausa" }));
+$("c-atras").addEventListener("click", () => reproduccion({ accion: "saltar", valor: -10 }));
+$("c-adelante").addEventListener("click", () => reproduccion({ accion: "saltar", valor: 10 }));
+$("c-velocidad").addEventListener("change", (ev) => reproduccion({ accion: "velocidad", velocidad: +ev.target.value }));
+const barra = $("c-barra");
+barra.addEventListener("input", () => {
+  arrastrando = true;
+  $("c-tiempo").textContent = modoVivo ? `-${mmss(+barra.max - +barra.value)}` : `${mmss(+barra.value)} / ${mmss(+barra.max)}`;
+});
+barra.addEventListener("change", async () => { await reproduccion({ accion: "ir_a", valor: +barra.value }); arrastrando = false; });
+document.addEventListener("keydown", (ev) => {
+  if ($("controles").hidden || $("ajustes").open || ["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName)) return;
+  if (ev.key === " ") { ev.preventDefault(); $("c-play").click(); }
+  else if (ev.key === "ArrowLeft") { ev.preventDefault(); $("c-atras").click(); }
+  else if (ev.key === "ArrowRight") { ev.preventDefault(); $("c-adelante").click(); }
+});
+
+// --- Ajustes ---
+const CLAVES = ["modo_demo", "filtro_de_pie", "de_pie_es_mozo", "sonido"];
+async function cargarAjustes() {
+  const a = await (await fetch("/api/ajustes")).json();
+  for (const k of CLAVES) $(`a-${k}`).checked = !!a[k];
+}
+for (const k of CLAVES) {
+  $(`a-${k}`).addEventListener("change", async (ev) => {
+    const r = await fetch("/api/ajustes", { method: "POST", headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify({ [k]: ev.target.checked }) });
+    const a = await r.json();
+    for (const c of CLAVES) $(`a-${c}`).checked = !!a[c];
+  });
+}
+$("abrir-ajustes").addEventListener("click", async () => { await cargarAjustes(); $("ajustes").showModal(); });
+$("cerrar-ajustes").addEventListener("click", () => $("ajustes").close());
+$("reiniciar").addEventListener("click", async () => {
+  await fetch("/api/reiniciar", { method: "POST" });
+  $("reiniciar").textContent = "✓ Mesas reiniciadas";
+  setTimeout(() => ($("reiniciar").textContent = "↺ Reiniciar mesas"), 1500);
+});
+$("video").addEventListener("error", () => {
+  // Si el servidor se reinició, volver a pedir el video
+  setTimeout(() => { $("video").src = "/video?" + Date.now(); }, 2000);
+});
+
+(async () => {
+  await cargarGeometria();
+  actualizarEstado(); actualizarHistorial();
+  setInterval(actualizarEstado, 500);
+  setInterval(actualizarHistorial, 3000);
+})();
+</script>
+</body>
+</html>

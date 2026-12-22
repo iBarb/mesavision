@@ -1,0 +1,80 @@
+# MesaVision - configuración general
+# fuente: 0 = webcam de la laptop, 1 = segunda cámara, o la ruta a un video (videos/restaurante.mp4)
+fuente: 0
+mesas: mesas_webcam.json
+
+# modo_demo acorta los tiempos (minutos -> segundos) para la exposición
+modo_demo: true
+
+dispositivo: 0          # 0 = primera GPU NVIDIA, "cpu" si no hay GPU
+modelos:
+  pose: yolov8s-pose.pt         # personas + puntos del cuerpo (mano levantada)
+  deteccion: yolov8s.pt         # objetos sobre la mesa
+  confianza_personas: 0.45
+  confianza_objetos: 0.30
+  tamano_imagen: 640
+  # Una persona cuenta solo si la confirman los dos modelos (evita "personas" en sillas vacías).
+  # Si el detector de objetos ve a alguien con confianza >= confianza_solo_deteccion, también cuenta.
+  confirmar_personas: true
+  confianza_confirmar: 0.15
+  confianza_solo_deteccion: 0.5
+
+# Tiempos en segundos (funcionamiento real en un restaurante)
+tiempos:
+  confirmar_llegada: 5      # alguien debe estar sentado 5 s para contar como cliente
+  confirmar_salida: 10      # la mesa debe quedar vacía 10 s para considerar que se fueron
+  mano_levantada: 1.5       # mano arriba 1.5 s = está llamando al mozo
+  visita_mozo: 2            # el mozo debe estar 2 s en la mesa para contar como atención
+  mesa_limpia: 5            # sin objetos 5 s = mesa limpia
+  espera_naranja: 180       # 3 min esperando -> naranja
+  espera_rojo: 360          # 6 min esperando -> rojo
+  sin_atencion: 600         # 10 min sin que pase el mozo -> alerta
+  ventana_conteo: 2         # segundos para fijar cuántos clientes hay (evita saltos del detector)
+
+# Tiempos usados cuando modo_demo: true (reemplazan a los de arriba)
+tiempos_demo:
+  confirmar_llegada: 2
+  confirmar_salida: 4
+  mano_levantada: 1.0
+  visita_mozo: 1.5
+  mesa_limpia: 3
+  espera_naranja: 15
+  espera_rojo: 30
+  sin_atencion: 40
+
+# El mozo se reconoce por el color de su uniforme (chaleco/mandil).
+# Por defecto: amarillo/verde fosforescente tipo chaleco de seguridad (rango HSV de OpenCV).
+mozo:
+  hsv_min: [22, 90, 110]
+  hsv_max: [45, 255, 255]
+  proporcion_minima: 0.18   # fracción del torso que debe tener ese color
+  # Si los meseros no usan chaleco de color: alguien DE PIE junto a una mesa con clientes
+  # sentados cuenta como visita del mozo (debe quedarse ahí "visita_mozo" segundos).
+  de_pie_es_mozo: true
+  margen_mesa: 0.25         # qué tan cerca de la mesa cuenta (fracción del tamaño de la mesa)
+
+# Personas: solo cuentan como clientes las que están SENTADAS (puntos del cuerpo de YOLOv8-pose).
+# Así un mesero sin uniforme o alguien que pasa junto a la mesa no la marca como ocupada.
+personas:
+  filtro_de_pie: true
+
+# Clases COCO que cuentan como "cosas sobre la mesa"
+objetos_mesa: [cup, bottle, wine glass, bowl, fork, knife, spoon, pizza, sandwich, cake, donut, banana, apple, orange, hot dog, broccoli, carrot]
+
+alertas:
+  sonido: true
+  telegram_token: ""        # opcional: token de un bot de Telegram (BotFather)
+  telegram_chat_id: ""      # opcional: chat donde llegan las alertas
+
+salida:
+  carpeta_datos: data       # eventos.csv, estado.json e historial.db (SQLite)
+  escribir_estado_cada: 0.5 # segundos
+
+# Panel web (python servidor.py)
+web:
+  puerto: 8000
+  calidad_jpeg: 75          # calidad del video que se envía al navegador (0-100)
+  # En vivo: cuántos minutos se guardan para poder retroceder (0 = desactivado).
+  # Se guardan en data/diferido y se borran al cerrar. 30 min a 8 cuadros/s ocupan ~1-1.5 GB.
+  diferido_minutos: 30
+  diferido_fps: 8

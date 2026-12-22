@@ -1,0 +1,19 @@
+# Entorno y temporales
+.venv/
+__pycache__/
+*.pyc
+.claude/
+
+# Datos locales e historial
+data/
+clave_panel.txt
+
+# Archivos pesados (los modelos YOLO se descargan solos)
+*.pt
+videos/
+pruebas/
+*.zip
+
+# Documentos que no son código
+paper/
+transcripciones/
